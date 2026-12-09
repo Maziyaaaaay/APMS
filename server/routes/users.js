@@ -107,7 +107,7 @@ router.put('/:id', async (req, res) => {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
-  const { password, profileUrl, ...rest } = req.body;
+  const { password, currentPassword, profileUrl, ...rest } = req.body;
   const update = { last_modified_by: req.user.id };
 
   if (req.user.role === 'admin' && req.user.id !== req.params.id) {
@@ -167,13 +167,9 @@ router.put('/:id', async (req, res) => {
     }
     if (req.user.role === 'student') {
       if (rest.rollNo !== undefined) {
-        const rollNo = String(rest.rollNo || '').trim().toUpperCase();
-        if (!/^[A-Z0-9][A-Z0-9._-]{2,63}$/.test(rollNo)) return res.status(400).json({ error: 'Enter a valid KTU registration number.' });
-        const batchYear = inferKtuBatchYear(rollNo);
-        if (batchYear === null) return res.status(400).json({ error: 'The admission batch cannot be identified from that KTU registration number.' });
-        update.roll_no = rollNo;
-        update.username = rollNo;
-        update.batch_year = batchYear;
+        const { data: identity, error: identityError } = await supabase.from('users').select('roll_no').eq('id', req.user.id).single();
+        if (identityError) return res.status(503).json({ error: 'Could not verify your registration number. Try again.' });
+        if (String(rest.rollNo || '').trim().toUpperCase() !== identity.roll_no) return res.status(403).json({ error: 'Contact an administrator to change your KTU registration number or admission batch.' });
       }
       // Department membership is controlled by an administrator, never by the account holder.
       if (rest.year !== undefined) update.year = rest.year;
@@ -185,6 +181,10 @@ router.put('/:id', async (req, res) => {
   }
 
   if (password) {
+    if (typeof currentPassword !== 'string' || !currentPassword) return res.status(400).json({ error: 'Enter your current password to change it.' });
+    const { data: owner, error: ownerError } = await supabase.from('users').select('password_hash').eq('id', req.user.id).single();
+    if (ownerError) return res.status(503).json({ error: 'Could not verify your current password. Try again.' });
+    if (!await bcrypt.compare(currentPassword, owner.password_hash)) return res.status(403).json({ error: 'Your current password is incorrect.' });
     if (typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 72) return res.status(400).json({ error: 'Password must have at least 12 characters and at most 72 UTF-8 bytes.' });
     update.password_hash = await bcrypt.hash(password, 12);
   }
