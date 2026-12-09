@@ -27,11 +27,13 @@ export async function addUser(user) {
 
 export async function updateUser(user) {
   const res = await api.put(`/users/${user.id}`, user);
-  if (res.token) {
-      api.setToken(res.token);
-  }
   if (res.token && res.user) {
-      localStorage.setItem('apms_user', JSON.stringify(res.user));
+    const remember = !sessionStorage.getItem('apms_token') && Boolean(localStorage.getItem('apms_token'));
+    api.setToken(res.token, remember);
+    const storage = remember ? localStorage : sessionStorage;
+    const otherStorage = remember ? sessionStorage : localStorage;
+    storage.setItem('apms_user', JSON.stringify(res.user));
+    otherStorage.removeItem('apms_user');
   }
   return res.user || res;
 }
