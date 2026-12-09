@@ -865,7 +865,7 @@ function ProfileTab({ user, summary, req, onLogout, onGuidelines, onUpdateUser }
                                 </div>
                                 <div className="form-group" style={{ marginBottom:0 }}>
                                     <label className="form-label">KTU Registration Number</label>
-                                    <input className="input" placeholder="e.g. KTU21CS001" value={editRollNo} onChange={e => setEditRollNo(e.target.value)} />
+                                    <input className="input" placeholder="e.g. KTU21CS001" value={editRollNo} readOnly title="Contact an administrator to change your registration number" />
                                 </div>
                                 <div className="form-group" style={{ marginBottom:0 }}>
                                     <label className="form-label">Year of Study</label>
