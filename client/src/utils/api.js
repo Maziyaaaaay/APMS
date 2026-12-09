@@ -31,7 +31,7 @@ async function request(method, path, body = null) {
     try { data = JSON.parse(text); } catch { throw new Error('Server returned an invalid response. Is the backend running?'); }
   }
 
-  if (res.status === 401 && token && path !== '/auth/login') {
+  if (res.status === 401 && token && path !== '/auth/login' && getToken() === token) {
     localStorage.removeItem('apms_token');
     sessionStorage.removeItem('apms_token');
     localStorage.removeItem('apms_user');
