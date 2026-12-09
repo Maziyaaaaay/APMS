@@ -331,6 +331,26 @@ router.patch('/:id/role', requireRole('admin'), async (req, res) => {
   res.json(data);
 });
 
+// PATCH /api/users/:id/reactivate — restore an account without erasing its history.
+router.patch('/:id/reactivate', requireRole('admin'), async (req, res) => {
+  if (!req.user.isSuperAdmin) return res.status(403).json({ error: 'Only the super admin can restore accounts.' });
+  const { data: target, error: lookupError } = await supabase.from('users')
+    .select('id, role, account_status, is_super_admin').eq('id', req.params.id).maybeSingle();
+  if (lookupError) return res.status(500).json({ error: lookupError.message });
+  if (!target || target.is_super_admin || !['student', 'faculty'].includes(target.role)) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  if (target.account_status !== 'disabled') return res.status(409).json({ error: 'Only disabled accounts can be restored.' });
+  const { data, error } = await supabase.from('users').update({
+    account_status: 'approved', approved_by: req.user.id,
+    last_modified_by: req.user.id, review_note: 'Account restored by super admin.',
+  }).eq('id', target.id).eq('account_status', 'disabled')
+    .select('id, role, account_status, username, name').maybeSingle();
+  if (error) return res.status(400).json({ error: error.message });
+  if (!data) return res.status(409).json({ error: 'The account changed. Refresh and try again.' });
+  res.json(data);
+});
+
 // PATCH /api/users/:id/approval — admins approve faculty; faculty approve their students.
 router.patch('/:id/approval', requireRole('admin', 'faculty'), async (req, res) => {
   const { status, note } = req.body;

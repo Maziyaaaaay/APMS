@@ -6,7 +6,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout } from '../utils/auth';
 import {
-    getUsers, addUser, deleteUser, updateUser, reviewAccount,
+    getUsers, addUser, deleteUser, updateUser, reviewAccount, reactivateAccount,
     getDepartmentsWithIds, addDepartment, removeDepartment,
     getCirculars, addCircular, deleteCircular,
     getPointOverrides, savePointOverride, deletePointOverride,
@@ -275,6 +275,7 @@ function UsersTab({ students, faculty, onRefresh, currentUser }) {
     const [showAdd, setShowAdd] = useState(false);
     const [batchTarget, setBatchTarget] = useState(null);
     const [savingBatch, setSavingBatch] = useState(false);
+    const [restoringId, setRestoringId] = useState(null);
     const [newUser, setNewUser] = useState({
         name: '', username: '', password: '', email: '', phone: '',
         department: '', role: 'student', studentType: 'regular', rollNo: '', batchYear: '', designation: '',
@@ -316,6 +317,14 @@ function UsersTab({ students, faculty, onRefresh, currentUser }) {
         try { await updateUser({ id: batchTarget.id, batchYear: batches[0] }); setBatchTarget(null); onRefresh(); }
         catch (err) { alert(err.message); }
         finally { setSavingBatch(false); }
+    };
+
+    const handleReactivate = async (account) => {
+        if (!window.confirm(`Restore ${account.name}'s access? Their existing account and activity history will be kept.`)) return;
+        setRestoringId(account.id);
+        try { await reactivateAccount(account.id); await onRefresh(); }
+        catch (err) { alert(err.message); }
+        finally { setRestoringId(null); }
     };
 
     const handlePromote = async (id) => {
@@ -493,6 +502,7 @@ function UsersTab({ students, faculty, onRefresh, currentUser }) {
                                                     {currentUser?.isSuperAdmin && userType === 'student' && <button className="btn btn-outline btn-sm" onClick={() => setBatchTarget(u)} title="Assign or correct student batch">Batch</button>}
                                                     {currentUser?.isSuperAdmin && (
                                                         <>
+                                                        {u.account_status === 'disabled' && <button className="btn btn-outline btn-sm" disabled={restoringId === u.id} onClick={() => handleReactivate(u)} title="Restore account access">{restoringId === u.id ? 'Restoring…' : 'Enable'}</button>}
                                                         <button className="btn btn-primary btn-sm" style={{ fontSize: 11 }} onClick={() => handlePromote(u.id)} title="Promote to Admin">
                                                             <span className="material-symbols-outlined" style={{ fontSize: 14 }}>shield</span>
                                                         </button>
