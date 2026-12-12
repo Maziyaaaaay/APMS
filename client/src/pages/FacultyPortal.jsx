@@ -8,7 +8,6 @@ import BatchAssignmentModal from '../components/BatchAssignmentModal';
 import { getCertificates, getUsers, getAccountRequests, reviewAccount, updateCertificate, updateUser, deleteUser, getCirculars, getCertificateFileUrl, getUserById, setFacultyEvaluationBatches } from '../utils/storage';
 import { compressImage } from '../utils/imageCompressor';
 import { getActivityForCertificate, calculateStudentSummary } from '../utils/points';
-import { generateApprovalPDF } from '../utils/pdfGenerator';
 
 const NAV_ITEMS = [
     { key: 'completed', icon: 'history', label: 'Reviewed certificates' },
@@ -557,9 +556,6 @@ function ReviewModal({ cert, student, faculty, onClose, onRefresh }) {
                 pointsAwarded: Number(pointsOverride),
                 notes: remark || (action === 'approved' ? 'Approved by SFA' : 'Rejected by SFA'),
             });
-            if (action === 'approved') {
-                generateApprovalPDF({ ...cert, pointsAwarded: Number(pointsOverride) }, student, faculty);
-            }
             setDone(action);
             setTimeout(() => { onRefresh(); onClose(); }, 1500);
         } catch (err) {
@@ -580,7 +576,7 @@ function ReviewModal({ cert, student, faculty, onClose, onRefresh }) {
                         <div style={{ fontSize: 18, fontWeight: 700, marginTop: 12 }}>
                             Certificate {done === 'approved' ? 'Approved!' : 'Rejected'}
                         </div>
-                        {done === 'approved' && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6 }}>PDF has been downloaded.</div>}
+                        <p style={{ marginTop: 6 }}>Decision saved to the activity record.</p>
                     </div>
                 </div>
             </div>
@@ -705,7 +701,7 @@ function ReviewModal({ cert, student, faculty, onClose, onRefresh }) {
                     </button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: '8px 0 4px' }}>
-                    Approval auto-generates and downloads a PDF certificate
+                    Approval saves the decision and awarded points to the activity record
                 </div>
             </div>
         </div>
