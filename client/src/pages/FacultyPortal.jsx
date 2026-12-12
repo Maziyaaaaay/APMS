@@ -697,7 +697,7 @@ function ReviewModal({ cert, student, faculty, onClose, onRefresh }) {
                     </button>
                     <button className="btn btn-success" style={{ flex: 1 }} onClick={() => handle('approved')} disabled={submitting}>
                         <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check</span>
-                        Approve + PDF
+                        Approve
                     </button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: '8px 0 4px' }}>
