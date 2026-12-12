@@ -196,3 +196,8 @@ export async function changeUserRole(userId, role) {
 export async function transferOwnership(userId, password) {
   return api.post(`/users/${userId}/transfer-ownership`, { password });
 }
+
+
+export const reopenCertificate = (id, reason) => api.patch(`/certificates/${id}/reopen`, { reason });
+export const correctCertificate = (id, details) => api.patch(`/certificates/${id}/correct`, details);
+export const getCertificateHistory = id => api.get(`/certificates/${id}/history`);

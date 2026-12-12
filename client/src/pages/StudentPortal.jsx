@@ -1,3 +1,4 @@
+import { CertificateCorrectionDialog, CertificateHistoryButton } from '../components/CertificateCorrection';
 import BrandLogo from '../components/BrandLogo';
 import { AmbientBackdrop, WorkspaceHeading, ProgressOrbit, MetricCard } from '../components/DashboardKit';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -152,7 +153,7 @@ export default function StudentPortal() {
                     {loadError && <div role="alert" className="alert alert-danger">{loadError} <button onClick={refreshCerts}>Try again</button></div>}
                     {tab === 'dashboard'   && <DashboardTab   user={user} certs={certs} summary={summary} req={req} onSubmit={() => setTab('submit')} onViewAll={() => setTab('submissions')} />}
                     {tab === 'submit'      && <SubmitTab      user={user} onSuccess={() => { refreshCerts(); setTab('submissions'); }} />}
-                    {tab === 'submissions' && <SubmissionsTab certs={certs} />}
+                    {tab === 'submissions' && <SubmissionsTab onRefresh={refreshCerts} certs={certs} />}
                     {tab === 'profile'     && <ProfileTab     user={user} onUpdateUser={setUser} summary={summary} req={req} onLogout={handleLogout} onGuidelines={() => setShowGuidelines(true)} />}
                 </div>
             </div>
@@ -246,7 +247,7 @@ function DashboardTab({ user, certs, summary, req, onSubmit, onViewAll }) {
                                             <td className="td-muted">Group {act?.group || ' / '}</td>
                                             <td className="td-muted">{new Date(c.created_at || c.createdAt).toLocaleDateString('en-IN')}</td>
                                             <td className="td-center td-bold">{c.points_awarded ?? c.pointsAwarded}</td>
-                                            <td><span className={`badge badge-${c.status}`}>{c.status}</span></td>
+                                            <td><span className={`badge badge-${c.status}`}>{c.correction_requested ? 'Correction requested' : c.status}</span><CertificateHistoryButton certificateId={c.id} /></td>
                                         </tr>
                                     );
                                 })}
@@ -593,7 +594,8 @@ function SubmitTab({ user, onSuccess }) {
 /* ═══════════════════════════════════════════════════
    MY SUBMISSIONS TAB
 ═══════════════════════════════════════════════════ */
-function SubmissionsTab({ certs }) {
+function SubmissionsTab({ certs, onRefresh }) {
+    const [correcting, setCorrecting] = useState(null);
     const [filter,  setFilter]  = useState('all');
     const [search,  setSearch]  = useState('');
 
@@ -614,6 +616,7 @@ function SubmissionsTab({ certs }) {
 
     return (
         <div className="student-submissions-page">
+            {correcting && <CertificateCorrectionDialog certificate={correcting} mode="correct" onClose={() => setCorrecting(null)} onSaved={onRefresh} />}
             <div className="student-page-heading">
                 <div><span className="eyebrow">ACTIVITY RECORD</span><h2>My submissions</h2><p>Check what’s awaiting review, approved, or needs another look.</p></div>
             </div>
@@ -671,7 +674,7 @@ function SubmissionsTab({ certs }) {
                                                 <td className="td-muted" data-label="Level">{c.level_selected || c.selectedLevel || ' / '}</td>
                                                 <td className="td-muted" data-label="Submitted">{new Date(c.created_at || c.createdAt).toLocaleDateString('en-IN')}</td>
                                                 <td className="td-center td-bold" data-label="Points" style={{ color:'var(--accent)' }}>{c.points_awarded ?? c.pointsAwarded}</td>
-                                                <td data-label="Status"><span className={`badge badge-${c.status}`}>{c.status}</span></td>
+                                                <td data-label="Status"><span className={`badge badge-${c.status}`}>{c.correction_requested ? 'Correction requested' : c.status}</span>{c.correction_requested && <button className="btn btn-outline btn-sm" onClick={() => setCorrecting(c)}>Correct category</button>}<CertificateHistoryButton certificateId={c.id} /></td>
                                                 <td data-label="Document">{c.file_url ? <CertificateFileButton certificateId={c.id} /> : ' / '}</td>
                                                 <td className="td-muted" data-label="Remarks" style={{ maxWidth:160, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                                                     {c.notes || c.facultyRemark || (c.status === 'pending' ? 'Under review' : c.status === 'approved' ? 'Verified' : ' / ')}
@@ -994,3 +997,4 @@ function GuidelinesModal({ onClose }) {
         </div>
     );
 }
+

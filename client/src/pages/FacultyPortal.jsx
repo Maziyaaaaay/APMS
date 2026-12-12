@@ -1,3 +1,4 @@
+import { CertificateCorrectionDialog, CertificateHistoryButton } from '../components/CertificateCorrection';
 import BrandLogo from '../components/BrandLogo';
 import { AmbientBackdrop, WorkspaceHeading, MetricCard } from '../components/DashboardKit';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -10,6 +11,7 @@ import { getActivityForCertificate, calculateStudentSummary } from '../utils/poi
 import { generateApprovalPDF } from '../utils/pdfGenerator';
 
 const NAV_ITEMS = [
+    { key: 'completed', icon: 'history', label: 'Reviewed certificates' },
     { key: 'dashboard',  icon: 'dashboard',      label: 'Dashboard'       },
     { key: 'reviews',    icon: 'fact_check',      label: 'Pending Reviews' },
     { key: 'approvals',  icon: 'how_to_reg',      label: 'Student Requests' },
@@ -103,6 +105,7 @@ export default function FacultyPortal() {
     const initials = user?.name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'FA';
 
     const PAGE_TITLES = {
+        completed: 'Reviewed certificates',
         dashboard: 'Dashboard',
         reviews:   'Pending Reviews',
         approvals: 'Student Requests',
@@ -204,6 +207,7 @@ export default function FacultyPortal() {
                             onRefresh={refreshData}
                         />
                     )}
+                    {tab === 'completed' && <ReviewedCertificatesTab certs={certs} students={students} onRefresh={refreshData} />}
                     {tab === 'approvals' && <StudentApprovalsTab requests={accountRequests} onRefresh={refreshData} />}
                     {tab === 'students' && (
                         <StudentsTab certs={certs} students={students} onRefresh={refreshData} />
@@ -1021,4 +1025,30 @@ function ProfileTab({ user, onLogout, onRefresh, onUpdateUser }) {
             </div>
         </div>
     );
+}
+
+
+function ReviewedCertificatesTab({ certs, students, onRefresh }) {
+    const [search, setSearch] = useState('');
+    const [target, setTarget] = useState(null);
+    const filtered = certs.filter(c => c.status !== 'pending').filter(c => {
+        const student = students.find(s => s.id === c.student_id) || c.student;
+        return `${student?.name || ''} ${student?.roll_no || ''} ${c.event_name || ''} ${getActivityForCertificate(c)?.name || ''}`.toLowerCase().includes(search.toLowerCase());
+    });
+    return <section><WorkspaceHeading title="Reviewed certificates" description="View decisions and reopen a certificate that needs a category correction." />
+        <input className="input" aria-label="Search reviewed certificates" placeholder="Search student, registration number or activity…" value={search} onChange={e => setSearch(e.target.value)} />
+        <div style={{ display: 'grid', gap: 20, marginTop: 24 }}>
+            {filtered.length === 0 && <p>No reviewed certificates found.</p>}
+            {filtered.map(cert => { const student = students.find(s => s.id === cert.student_id) || cert.student; return <article className="card" key={cert.id}><div className="card-body">
+                <h3>{student?.name} · {student?.roll_no}</h3><p>{cert.event_name} · {getActivityForCertificate(cert)?.name}</p>
+                <p>{cert.correction_requested ? 'Awaiting student correction' : cert.status} · {cert.points_awarded} points</p>
+                {cert.notes && <p>{cert.notes}</p>}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                    {!cert.correction_requested && <button className="btn btn-outline" onClick={() => setTarget(cert)}>Reopen for correction</button>}
+                    <CertificateHistoryButton certificateId={cert.id} />
+                </div>
+            </div></article>; })}
+        </div>
+        {target && <CertificateCorrectionDialog certificate={target} mode="reopen" onClose={() => setTarget(null)} onSaved={onRefresh} />}
+    </section>;
 }

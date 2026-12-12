@@ -150,6 +150,70 @@ router.post('/', requireRole('student'), async (req, res) => {
   res.status(201).json(data);
 });
 
+// Correction access uses current department/batch ownership on every request.
+async function correctionRecord(req, res) {
+  const { data: cert, error } = await supabase.from('certificates')
+    .select('*, student:student_id(id, department_id, account_status, batch_year)')
+    .eq('id', req.params.id).maybeSingle();
+  if (error) { res.status(503).json({ error: 'Could not load the certificate.' }); return null; }
+  if (!cert) { res.status(404).json({ error: 'Certificate not found.' }); return null; }
+  const allowed = req.user.role === 'student' ? cert.student_id === req.user.id :
+    req.user.role === 'faculty' && cert.student?.account_status === 'approved'
+    && cert.student?.department_id === req.user.departmentId
+    && req.user.evaluationBatches?.includes(cert.student?.batch_year);
+  if (!allowed) { res.status(403).json({ error: 'Only the student and their assigned faculty advisor can access this certificate.' }); return null; }
+  return cert;
+}
+
+router.get('/:id/history', async (req, res) => {
+  if (!await correctionRecord(req, res)) return;
+  const { data, error } = await supabase.from('certificate_review_events')
+    .select('id, old_status, new_status, old_points, new_points, notes, created_at, old_record, new_record')
+    .eq('certificate_id', req.params.id).order('created_at', { ascending: true });
+  if (error) return res.status(503).json({ error: 'Could not load review history.' });
+  res.json(data);
+});
+
+router.patch('/:id/reopen', requireRole('faculty'), async (req, res) => {
+  const cert = await correctionRecord(req, res);
+  if (!cert) return;
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  if (!reason || reason.length > 2000) return res.status(400).json({ error: 'Enter a correction reason (up to 2,000 characters).' });
+  if (!['approved', 'rejected'].includes(cert.status) || cert.correction_requested) return res.status(409).json({ error: 'This certificate is already awaiting review or correction.' });
+  const { data, error } = await supabase.from('certificates').update({
+    status: 'rejected', points_awarded: 0, correction_requested: true,
+    correction_actor_id: req.user.id, reviewed_by: req.user.id, notes: reason,
+  }).eq('id', cert.id).eq('status', cert.status).eq('correction_requested', false)
+    .eq('reviewed_at', cert.reviewed_at).select('id, status, correction_requested').maybeSingle();
+  if (error) return res.status(400).json({ error: error.message });
+  if (!data) return res.status(409).json({ error: 'The certificate changed. Refresh and try again.' });
+  res.json(data);
+});
+
+router.patch('/:id/correct', requireRole('student'), async (req, res) => {
+  const cert = await correctionRecord(req, res);
+  if (!cert) return;
+  if (!cert.correction_requested) return res.status(409).json({ error: 'This certificate is not open for correction.' });
+  const { activityId, levelSelected, hours } = req.body;
+  const activity = ACTIVITIES[activityId];
+  if (!activity) return res.status(400).json({ error: 'Choose a valid activity.' });
+  if (['level','choice'].includes(activity.type) && !activity.levels.some(level => level.label === levelSelected)) return res.status(400).json({ error: 'Choose a valid points option.' });
+  if (activity.type === 'hours' && (!Number.isInteger(Number(hours)) || Number(hours) <= 0)) return res.status(400).json({ error: 'Enter the course duration in whole hours.' });
+  const { data, error } = await supabase.from('certificates').update({
+    activity_id: activityId, activity_snapshot: activity, catalog_version: CATALOG_VERSION,
+    level_selected: ['level','choice'].includes(activity.type) ? levelSelected : null,
+    hours: activity.type === 'hours' ? Number(hours) : null,
+    status: 'pending', correction_requested: false, correction_actor_id: req.user.id,
+    reviewed_by: null, reviewed_at: null,
+    notes: 'Category corrected and resubmitted for faculty review.',
+    points_awarded: calculatePoints(activityId, levelSelected, hours),
+  }).eq('id', cert.id).eq('correction_requested', true).eq('status', cert.status)
+    .select('id, status, correction_requested').maybeSingle();
+  if (error) return res.status(400).json({ error: error.message });
+  if (!data) return res.status(409).json({ error: 'The certificate changed. Refresh and try again.' });
+  res.json(data);
+});
+
 // GET /api/certificates/:id/file-url — private, short-lived file access.
 router.get('/:id/file-url', async (req, res) => {
   const { data: cert, error } = await supabase.from('certificates')
@@ -230,3 +294,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 export default router;
+
